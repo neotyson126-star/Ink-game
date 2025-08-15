@@ -1,5 +1,6 @@
--- Ink Game Developer Menu - Polished Client UI
+-- Ink Game Developer Menu - Polished UI (Safe Version)
 -- Made By DaOhio!?Boom!
+
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UIS = game:GetService("UserInputService")
@@ -18,80 +19,58 @@ local noclip = false
 local flySpeed = 5
 local bodyGyro, bodyVel
 
--- Create RemoteEvents
-local actions = {
-	"TeleportEnd","RemoveInjury","AutoCollectBandage",
-	"TeleportCookie","CompleteCookie","FailCookie",
-	"TeleportTug","AutoWinTug","AutoLoseTug",
-	"TeleportSafeZone","AutoSurvive","AutoDie",
-	"TeleportGlassEnd","AutoCross","BreakGlass",
-	"TeleportMingle","GiveItem","RemoveItem",
-	"SpawnItem","ClearItems","ToggleGodMode","Fly","Noclip","InfiniteYield","Fling","SpeedLimit",
-	"TriggerRebelEvent","StopRebelEvent",
-	"TeleportFinal","AutoWinFinal","FailFinal",
-}
-
-for _, name in ipairs(actions) do
-	if not ReplicatedStorage:FindFirstChild("Dev_"..name) then
-		local ev = Instance.new("RemoteEvent")
-		ev.Name = "Dev_"..name
-		ev.Parent = ReplicatedStorage
-	end
+-- Placeholder action handler
+local function runAction(name)
+	warn("[DEV MENU] Placeholder action:", name)
 end
 
--- UI
+-- UI Setup
 local gui = Instance.new("ScreenGui", player:WaitForChild("PlayerGui"))
 gui.Name = "InkDevMenu"
 gui.ResetOnSpawn = false
 
 local frame = Instance.new("Frame", gui)
-frame.Size = UDim2.new(0, 500, 0, 500)
-frame.Position = UDim2.new(0, 30, 0.5, -250)
+frame.Size = UDim2.new(0, 550, 0, 520)
+frame.Position = UDim2.new(0, 30, 0.5, -260)
 frame.BackgroundColor3 = Color3.fromRGB(15, 15, 15)
-frame.BackgroundTransparency = 0.05
 frame.BorderSizePixel = 0
 frame.Active = true
 frame.Draggable = true
 Instance.new("UICorner", frame).CornerRadius = UDim.new(0, 10)
+frame.ClipsDescendants = true
 
--- drop shadow
-local shadow = Instance.new("ImageLabel", frame)
-shadow.Name = "Shadow"
-shadow.AnchorPoint = Vector2.new(0.5, 0.5)
-shadow.Position = UDim2.new(0.5, 0, 0.5, 0)
-shadow.Size = UDim2.new(1, 20, 1, 20)
-shadow.BackgroundTransparency = 1
-shadow.Image = "rbxassetid://6015897843"
-shadow.ImageColor3 = Color3.new(0, 0, 0)
-shadow.ImageTransparency = 0.5
-shadow.ZIndex = 0
-
+-- Gradient credit
 local credit = Instance.new("TextLabel", frame)
 credit.Size = UDim2.new(1, 0, 0, 30)
 credit.BackgroundTransparency = 1
 credit.Text = "Made By DaOhio!?Boom!"
 credit.Font = Enum.Font.GothamSemibold
-credit.TextColor3 = Color3.fromRGB(255, 255, 255)
-credit.TextSize = 16
-credit.TextStrokeTransparency = 0.8
+credit.TextColor3 = Color3.fromRGB(255, 215, 0)
+credit.TextSize = 18
+local grad = Instance.new("UIGradient", credit)
+grad.Color = ColorSequence.new{
+	ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 215, 0)),
+	ColorSequenceKeypoint.new(1, Color3.fromRGB(255, 255, 255))
+}
 
+-- Tabs
 local tabs = Instance.new("Frame", frame)
-tabs.Size = UDim2.new(0, 140, 1, -30)
+tabs.Size = UDim2.new(0, 150, 1, -30)
 tabs.Position = UDim2.new(0, 0, 0, 30)
 tabs.BackgroundColor3 = Color3.fromRGB(20, 20, 20)
-tabs.BackgroundTransparency = 0.05
 Instance.new("UICorner", tabs).CornerRadius = UDim.new(0, 10)
 
+-- Content
 local content = Instance.new("Frame", frame)
-content.Size = UDim2.new(1, -140, 1, -30)
-content.Position = UDim2.new(0, 140, 0, 30)
+content.Size = UDim2.new(1, -150, 1, -30)
+content.Position = UDim2.new(0, 150, 0, 30)
 content.BackgroundColor3 = Color3.fromRGB(18, 18, 18)
-content.BackgroundTransparency = 0.05
 Instance.new("UICorner", content).CornerRadius = UDim.new(0, 10)
 
 local currentPage = nil
+local tabButtons = {}
 
--- Button creator
+-- Button maker
 local function makeButton(parent, text, y, callback)
 	local btn = Instance.new("TextButton", parent)
 	btn.Size = UDim2.new(1, -20, 0, 32)
@@ -103,19 +82,20 @@ local function makeButton(parent, text, y, callback)
 	btn.TextSize = 14
 	btn.AutoButtonColor = false
 	Instance.new("UICorner", btn).CornerRadius = UDim.new(0, 6)
+	local stroke = Instance.new("UIStroke", btn)
+	stroke.Color = Color3.fromRGB(255, 215, 0)
+	stroke.Transparency = 0.8
 
-	-- Hover effect
 	btn.MouseEnter:Connect(function()
 		TweenService:Create(btn, TweenInfo.new(0.15), {BackgroundColor3 = Color3.fromRGB(40, 40, 40)}):Play()
 	end)
 	btn.MouseLeave:Connect(function()
 		TweenService:Create(btn, TweenInfo.new(0.15), {BackgroundColor3 = Color3.fromRGB(28, 28, 28)}):Play()
 	end)
-
 	btn.MouseButton1Click:Connect(callback)
 end
 
--- Tab button creator
+-- Tab maker
 local function makeTab(name, pageContent, order)
 	local tabBtn = Instance.new("TextButton", tabs)
 	tabBtn.Size = UDim2.new(1, 0, 0, 28)
@@ -125,15 +105,20 @@ local function makeTab(name, pageContent, order)
 	tabBtn.Text = name
 	tabBtn.Font = Enum.Font.Gotham
 	tabBtn.TextSize = 14
+	tabButtons[tabBtn] = pageContent
 
 	tabBtn.MouseButton1Click:Connect(function()
 		if currentPage then currentPage.Visible = false end
 		pageContent.Visible = true
 		currentPage = pageContent
+		for btn in pairs(tabButtons) do
+			btn.TextColor3 = Color3.new(1, 1, 1)
+		end
+		tabBtn.TextColor3 = Color3.fromRGB(255, 215, 0)
 	end)
 end
 
--- Page creator
+-- Page maker
 local function createPage(name, items, order)
 	local page = Instance.new("Frame", content)
 	page.Size = UDim2.new(1, 0, 1, 0)
@@ -144,45 +129,12 @@ local function createPage(name, items, order)
 		makeButton(page, item.label, (i-1)*34, function()
 			if item.action == "Fly" then
 				flying = not flying
-				if flying then
-					local char = player.Character
-					if char and char:FindFirstChild("HumanoidRootPart") then
-						bodyGyro = Instance.new("BodyGyro", char.HumanoidRootPart)
-						bodyVel = Instance.new("BodyVelocity", char.HumanoidRootPart)
-						bodyGyro.P = 9e4
-						bodyGyro.maxTorque = Vector3.new(9e9, 9e9, 9e9)
-						bodyVel.maxForce = Vector3.new(9e9, 9e9, 9e9)
-						RunService.RenderStepped:Connect(function()
-							if flying and char and char:FindFirstChild("HumanoidRootPart") then
-								bodyGyro.cframe = workspace.CurrentCamera.CFrame
-								local moveDir = Vector3.new()
-								if UIS:IsKeyDown(Enum.KeyCode.W) then moveDir += workspace.CurrentCamera.CFrame.LookVector end
-								if UIS:IsKeyDown(Enum.KeyCode.S) then moveDir -= workspace.CurrentCamera.CFrame.LookVector end
-								if UIS:IsKeyDown(Enum.KeyCode.A) then moveDir -= workspace.CurrentCamera.CFrame.RightVector end
-								if UIS:IsKeyDown(Enum.KeyCode.D) then moveDir += workspace.CurrentCamera.CFrame.RightVector end
-								bodyVel.velocity = moveDir * flySpeed
-							end
-						end)
-					end
-				else
-					if bodyGyro then bodyGyro:Destroy() end
-					if bodyVel then bodyVel:Destroy() end
-				end
+				runAction("Toggle Fly: " .. tostring(flying))
 			elseif item.action == "Noclip" then
 				noclip = not noclip
-				RunService.Stepped:Connect(function()
-					if noclip and player.Character then
-						for _, part in ipairs(player.Character:GetDescendants()) do
-							if part:IsA("BasePart") then
-								part.CanCollide = false
-							end
-						end
-					end
-				end)
-			elseif item.action == "InfiniteYield" then
-				loadstring(game:HttpGet("https://raw.githubusercontent.com/EdgeIY/infiniteyield/master/source"))()
+				runAction("Toggle Noclip: " .. tostring(noclip))
 			else
-				ReplicatedStorage:WaitForChild("Dev_"..item.action):FireServer(item.value)
+				runAction(item.action)
 			end
 		end)
 	end
@@ -194,7 +146,7 @@ local function createPage(name, items, order)
 	end
 end
 
--- Pages
+-- Categories
 createPage("RedLight", {
 	{label="Teleport End", action="TeleportEnd"},
 	{label="Remove Injury", action="RemoveInjury"},
@@ -252,3 +204,21 @@ createPage("Final", {
 	{label="Auto Win Final", action="AutoWinFinal"},
 	{label="Fail Final", action="FailFinal"},
 }, 9)
+
+createPage("Sky Squid Game", {
+	{label="Auto Grab Pole", action="AutoGrabPole"},
+	{label="Fly", action="Fly"},
+	{label="Fling", action="Fling"},
+}, 10)
+
+-- Toggle menu with M
+local menuVisible = true
+UIS.InputBegan:Connect(function(input, gp)
+	if not gp and input.KeyCode == Enum.KeyCode.M then
+		menuVisible = not menuVisible
+		TweenService:Create(frame, TweenInfo.new(0.25), {
+			Position = menuVisible and UDim2.new(0, 30, 0.5, -260) or UDim2.new(-1, 0, 0.5, -260),
+			BackgroundTransparency = menuVisible and 0.05 or 1
+		}):Play()
+	end
+end)
