@@ -1,0 +1,254 @@
+-- Ink Game Developer Menu - Polished Client UI
+-- Made By DaOhio!?Boom!
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local UIS = game:GetService("UserInputService")
+local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
+local player = Players.LocalPlayer
+
+if not (player.UserId == game.CreatorId
+	or (game.PrivateServerId ~= "" and game.PrivateServerOwnerId == player.UserId)) then
+	return
+end
+
+-- Fly/Noclip vars
+local flying = false
+local noclip = false
+local flySpeed = 5
+local bodyGyro, bodyVel
+
+-- Create RemoteEvents
+local actions = {
+	"TeleportEnd","RemoveInjury","AutoCollectBandage",
+	"TeleportCookie","CompleteCookie","FailCookie",
+	"TeleportTug","AutoWinTug","AutoLoseTug",
+	"TeleportSafeZone","AutoSurvive","AutoDie",
+	"TeleportGlassEnd","AutoCross","BreakGlass",
+	"TeleportMingle","GiveItem","RemoveItem",
+	"SpawnItem","ClearItems","ToggleGodMode","Fly","Noclip","InfiniteYield","Fling","SpeedLimit",
+	"TriggerRebelEvent","StopRebelEvent",
+	"TeleportFinal","AutoWinFinal","FailFinal",
+}
+
+for _, name in ipairs(actions) do
+	if not ReplicatedStorage:FindFirstChild("Dev_"..name) then
+		local ev = Instance.new("RemoteEvent")
+		ev.Name = "Dev_"..name
+		ev.Parent = ReplicatedStorage
+	end
+end
+
+-- UI
+local gui = Instance.new("ScreenGui", player:WaitForChild("PlayerGui"))
+gui.Name = "InkDevMenu"
+gui.ResetOnSpawn = false
+
+local frame = Instance.new("Frame", gui)
+frame.Size = UDim2.new(0, 500, 0, 500)
+frame.Position = UDim2.new(0, 30, 0.5, -250)
+frame.BackgroundColor3 = Color3.fromRGB(15, 15, 15)
+frame.BackgroundTransparency = 0.05
+frame.BorderSizePixel = 0
+frame.Active = true
+frame.Draggable = true
+Instance.new("UICorner", frame).CornerRadius = UDim.new(0, 10)
+
+-- drop shadow
+local shadow = Instance.new("ImageLabel", frame)
+shadow.Name = "Shadow"
+shadow.AnchorPoint = Vector2.new(0.5, 0.5)
+shadow.Position = UDim2.new(0.5, 0, 0.5, 0)
+shadow.Size = UDim2.new(1, 20, 1, 20)
+shadow.BackgroundTransparency = 1
+shadow.Image = "rbxassetid://6015897843"
+shadow.ImageColor3 = Color3.new(0, 0, 0)
+shadow.ImageTransparency = 0.5
+shadow.ZIndex = 0
+
+local credit = Instance.new("TextLabel", frame)
+credit.Size = UDim2.new(1, 0, 0, 30)
+credit.BackgroundTransparency = 1
+credit.Text = "Made By DaOhio!?Boom!"
+credit.Font = Enum.Font.GothamSemibold
+credit.TextColor3 = Color3.fromRGB(255, 255, 255)
+credit.TextSize = 16
+credit.TextStrokeTransparency = 0.8
+
+local tabs = Instance.new("Frame", frame)
+tabs.Size = UDim2.new(0, 140, 1, -30)
+tabs.Position = UDim2.new(0, 0, 0, 30)
+tabs.BackgroundColor3 = Color3.fromRGB(20, 20, 20)
+tabs.BackgroundTransparency = 0.05
+Instance.new("UICorner", tabs).CornerRadius = UDim.new(0, 10)
+
+local content = Instance.new("Frame", frame)
+content.Size = UDim2.new(1, -140, 1, -30)
+content.Position = UDim2.new(0, 140, 0, 30)
+content.BackgroundColor3 = Color3.fromRGB(18, 18, 18)
+content.BackgroundTransparency = 0.05
+Instance.new("UICorner", content).CornerRadius = UDim.new(0, 10)
+
+local currentPage = nil
+
+-- Button creator
+local function makeButton(parent, text, y, callback)
+	local btn = Instance.new("TextButton", parent)
+	btn.Size = UDim2.new(1, -20, 0, 32)
+	btn.Position = UDim2.new(0, 10, 0, y)
+	btn.BackgroundColor3 = Color3.fromRGB(28, 28, 28)
+	btn.TextColor3 = Color3.new(1, 1, 1)
+	btn.Text = text
+	btn.Font = Enum.Font.Gotham
+	btn.TextSize = 14
+	btn.AutoButtonColor = false
+	Instance.new("UICorner", btn).CornerRadius = UDim.new(0, 6)
+
+	-- Hover effect
+	btn.MouseEnter:Connect(function()
+		TweenService:Create(btn, TweenInfo.new(0.15), {BackgroundColor3 = Color3.fromRGB(40, 40, 40)}):Play()
+	end)
+	btn.MouseLeave:Connect(function()
+		TweenService:Create(btn, TweenInfo.new(0.15), {BackgroundColor3 = Color3.fromRGB(28, 28, 28)}):Play()
+	end)
+
+	btn.MouseButton1Click:Connect(callback)
+end
+
+-- Tab button creator
+local function makeTab(name, pageContent, order)
+	local tabBtn = Instance.new("TextButton", tabs)
+	tabBtn.Size = UDim2.new(1, 0, 0, 28)
+	tabBtn.Position = UDim2.new(0, 0, 0, (order-1)*30)
+	tabBtn.BackgroundTransparency = 1
+	tabBtn.TextColor3 = Color3.new(1, 1, 1)
+	tabBtn.Text = name
+	tabBtn.Font = Enum.Font.Gotham
+	tabBtn.TextSize = 14
+
+	tabBtn.MouseButton1Click:Connect(function()
+		if currentPage then currentPage.Visible = false end
+		pageContent.Visible = true
+		currentPage = pageContent
+	end)
+end
+
+-- Page creator
+local function createPage(name, items, order)
+	local page = Instance.new("Frame", content)
+	page.Size = UDim2.new(1, 0, 1, 0)
+	page.Visible = false
+	page.BackgroundTransparency = 1
+
+	for i, item in ipairs(items) do
+		makeButton(page, item.label, (i-1)*34, function()
+			if item.action == "Fly" then
+				flying = not flying
+				if flying then
+					local char = player.Character
+					if char and char:FindFirstChild("HumanoidRootPart") then
+						bodyGyro = Instance.new("BodyGyro", char.HumanoidRootPart)
+						bodyVel = Instance.new("BodyVelocity", char.HumanoidRootPart)
+						bodyGyro.P = 9e4
+						bodyGyro.maxTorque = Vector3.new(9e9, 9e9, 9e9)
+						bodyVel.maxForce = Vector3.new(9e9, 9e9, 9e9)
+						RunService.RenderStepped:Connect(function()
+							if flying and char and char:FindFirstChild("HumanoidRootPart") then
+								bodyGyro.cframe = workspace.CurrentCamera.CFrame
+								local moveDir = Vector3.new()
+								if UIS:IsKeyDown(Enum.KeyCode.W) then moveDir += workspace.CurrentCamera.CFrame.LookVector end
+								if UIS:IsKeyDown(Enum.KeyCode.S) then moveDir -= workspace.CurrentCamera.CFrame.LookVector end
+								if UIS:IsKeyDown(Enum.KeyCode.A) then moveDir -= workspace.CurrentCamera.CFrame.RightVector end
+								if UIS:IsKeyDown(Enum.KeyCode.D) then moveDir += workspace.CurrentCamera.CFrame.RightVector end
+								bodyVel.velocity = moveDir * flySpeed
+							end
+						end)
+					end
+				else
+					if bodyGyro then bodyGyro:Destroy() end
+					if bodyVel then bodyVel:Destroy() end
+				end
+			elseif item.action == "Noclip" then
+				noclip = not noclip
+				RunService.Stepped:Connect(function()
+					if noclip and player.Character then
+						for _, part in ipairs(player.Character:GetDescendants()) do
+							if part:IsA("BasePart") then
+								part.CanCollide = false
+							end
+						end
+					end
+				end)
+			elseif item.action == "InfiniteYield" then
+				loadstring(game:HttpGet("https://raw.githubusercontent.com/EdgeIY/infiniteyield/master/source"))()
+			else
+				ReplicatedStorage:WaitForChild("Dev_"..item.action):FireServer(item.value)
+			end
+		end)
+	end
+
+	makeTab(name, page, order)
+	if not currentPage then
+		page.Visible = true
+		currentPage = page
+	end
+end
+
+-- Pages
+createPage("RedLight", {
+	{label="Teleport End", action="TeleportEnd"},
+	{label="Remove Injury", action="RemoveInjury"},
+	{label="Auto Collect Bandage", action="AutoCollectBandage"},
+}, 1)
+
+createPage("Dalgona", {
+	{label="Teleport Cookie", action="TeleportCookie"},
+	{label="Complete Cookie", action="CompleteCookie"},
+	{label="Fail Cookie", action="FailCookie"},
+}, 2)
+
+createPage("Tug Of War", {
+	{label="Teleport Tug", action="TeleportTug"},
+	{label="Auto Win Tug", action="AutoWinTug"},
+	{label="Auto Lose Tug", action="AutoLoseTug"},
+}, 3)
+
+createPage("Hide And Seek", {
+	{label="Teleport Safe Zone", action="TeleportSafeZone"},
+	{label="Auto Survive", action="AutoSurvive"},
+	{label="Auto Die", action="AutoDie"},
+}, 4)
+
+createPage("Jump/Glass", {
+	{label="Teleport Glass End", action="TeleportGlassEnd"},
+	{label="Auto Cross", action="AutoCross"},
+	{label="Break Glass", action="BreakGlass"},
+}, 5)
+
+createPage("Mingle", {
+	{label="Teleport Mingle", action="TeleportMingle"},
+	{label="Give Item", action="GiveItem"},
+	{label="Remove Item", action="RemoveItem"},
+}, 6)
+
+createPage("Random", {
+	{label="Spawn Item", action="SpawnItem"},
+	{label="Clear Items", action="ClearItems"},
+	{label="Toggle God Mode", action="ToggleGodMode"},
+	{label="Fly", action="Fly"},
+	{label="Noclip", action="Noclip"},
+	{label="Infinite Yield", action="InfiniteYield"},
+	{label="Fling", action="Fling"},
+	{label="Speed Limit", action="SpeedLimit"},
+}, 7)
+
+createPage("Rebel", {
+	{label="Trigger Rebel Event", action="TriggerRebelEvent"},
+	{label="Stop Rebel Event", action="StopRebelEvent"},
+}, 8)
+
+createPage("Final", {
+	{label="Teleport Final", action="TeleportFinal"},
+	{label="Auto Win Final", action="AutoWinFinal"},
+	{label="Fail Final", action="FailFinal"},
+}, 9)
